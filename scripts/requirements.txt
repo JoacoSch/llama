@@ -1,0 +1,46 @@
+# requirements adaptado para el proyecto "llama" (runtime mínimo + opciones)
+# Ajusta versiones según tu entorno (GPU vs CPU).
+
+# Core ML / modelos
+torch>=2.1.0
+transformers>=4.35.0
+accelerate>=0.21.0
+safetensors>=0.3.0
+sentencepiece>=0.1.98
+tokenizers>=0.15.0
+peft>=0.4.0
+
+# Almacenamiento/recuperación (vector DB)
+faiss-cpu>=1.7.4 ; platform_system == "Windows" or platform_system != "Darwin"
+# Si tienes GPU y soporte, instala faiss-gpu en lugar de faiss-cpu manualmente
+
+# Opcionales para cuantización / GPU (instala solo si tu entorno lo soporta)
+bitsandbytes>=0.39.0 ; platform_system != "Windows"
+
+# Datos y utilidades mínimas
+datasets>=2.15.0
+numpy>=1.25.0
+tqdm>=4.66.0
+
+# Si el proyecto usa CSV/tabla adicionalmente
+pandas>=2.2.0
+
+# Servido / API (incluir solo si el repo expone endpoints)
+fastapi>=0.95.0
+uvicorn[standard]>=0.21.0
+httpx>=0.24.0
+
+# Utilidades del sistema
+psutil>=5.9.5
+python-multipart>=0.0.6
+
+# Desarrollo (opcional, mantener fuera en producción)
+# pytest>=7.4.0
+# black>=24.1.0
+# flake8>=6.0.0
+# mypy>=1.13.0
+# pre-commit>=3.4.0
+
+# Notas:
+# - Para reproducibilidad estricto, convierte a versiones exactas (==).
+# - En Windows puede ser necesario instalar ruedas específicas para bitsandbytes/FAISS.
