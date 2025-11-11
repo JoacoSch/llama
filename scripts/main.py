@@ -15,46 +15,50 @@ for f in files:
     if ecomerce == "disco":
         print("DISCO")
         f_sliced = slice(f, "Precio")
-        prom = if_prom(f)
-        print("PROMO:", prom)
-        if prom:
-            prom = get_prom(f)
-            print(prom)
-        prices_str = get_prices(f_sliced)
-        prices_list = [p for p in prices_str.split("/") if p.strip() != ""]
-        prices = [parse_price(p) for p in prices_list]
-        print(prices)
-        pwd, price = min(prices), max(prices)
-        if pwd == price: pwd = "None"
-        
-        try:
-            disc = ((price - pwd) / price) * 100
-        except Exception:
-            disc = None
-        if pwd == price: pwd = "None", disc = 0, prom = "False"
-        print("discount:", disc)
+ 
     elif ecomerce == "coto digital":
         print("COTO")
         f_sliced = slice(f, "Precio sin impuestos nacionales")
-        prom = if_prom(f).lower()
-        if prom == "true":
-            prom = get_prom(f)
-            print(prom)
-        else:
-            print("PROMO: No")
-        prices_str = get_prices(f_sliced)
-        prices_list = [p for p in prices_str.split("/") if p.strip() != ""]
-        prices = [parse_price(p) for p in prices_list]
-        pwd, price = min(prices), max(prices)
-        if pwd == price: pwd = None
-        try:
-            disc = ((price - pwd) / price) * 100
-        except Exception:
-            disc = None
-        print("discount:", disc)
-    brand = get_brand(f)
-    name = get_names(f)
-
+    
+    elif ecomerce == "dia":
+        print("DIA")
+        f_sliced = slice(f, "Precio por")
+    
+    else:
+        print("UNSOPPORTED ECOMERCE")
+        continue  # Skip unknown ecomerces
+    
+    prom = if_prom(f_sliced)
+    
+    print("PROMO:", prom)
+    
+    if prom == "true":
+        prom = get_prom(f).lower()
+        print(prom)
+        
+    prices_str = get_prices(f_sliced)
+    prices_list = [p for p in prices_str.split("/") if p.strip() != ""]
+    prices = [parse_price(p) for p in prices_list]
+    
+    print(prices)
+    
+    pwd= min(prices)
+    price = max(prices)
+    
+    try:
+        disc = ((price - pwd) / price) * 100
+    except Exception:
+        disc = None
+    if pwd == price: 
+        pwd = "None"
+        disc = 0
+        prom = "False"
+        
+    if prom == "False" and disc > 0:
+        prom = f"{disc:.2f}%"
+    print("discount:", disc)
+    brand = get_brand(f_sliced)
+    name = get_names(f_sliced)
     rows.append({
         "name": name,
         "price": price,
@@ -64,7 +68,7 @@ for f in files:
         "brand": brand,
         "prom": prom
     })
-
+    
 out_path = os.path.join("..", "data", "output", "prices.csv")
 
 if rows:

@@ -1,0 +1,296 @@
+/* ------------ Policies Logic custom----------------------------- */
+
+// SETUP
+const _PolDEBUG = true
+var _previousURL = window.location.href;
+
+var Policies = Policies || {}
+
+Policies = {
+  tools: {
+
+    URLObserver: new MutationObserver(() => {
+      const _currentURL = window.location.href
+
+      if (_currentURL !== _previousURL) {
+        _previousURL = _currentURL
+        Policies.onUrlChange()
+      }
+    }),
+
+    loadScript: (url, completeCallback) => {
+      var script = document.createElement('script'),
+        done = false,
+        head = document.getElementsByTagName('head')[0]
+      script.src = url
+      script.onload = script.onreadystatechange = function () {
+        if (
+          !done &&
+          (!this.readyState ||
+            this.readyState == 'loaded' ||
+            this.readyState == 'complete')
+        ) {
+          done = true
+          completeCallback()
+
+          // IE memory leak
+          script.onload = script.onreadystatechange = null
+          head.removeChild(script)
+        }
+      }
+      head.appendChild(script)
+    },
+
+    inyector: (what, where, who = 'noPossibleSelector', before) => {
+      /*
+       * Receives a String, forges the corresponding node and insert its
+       * what = [Mandatory] [String] HTML able string
+       * where = [Mandatory] [Selector] Where the piece will be inyected
+       * who = [Selector] What selector will be evaluated to ensure there are no duplicates
+       * before = [Boolean] If true, prepend, else append. [TODO]
+       * [TODO] - Recursive for Multiple places inyection ( QuerySelectorAll )
+       */
+
+      if (!what || !where) return
+
+      let _checkAndInyect = setInterval(() => {
+        let _forgedHTML = document.createRange().createContextualFragment(what),
+          _where = document.querySelector(where),
+          _who = document.querySelector(who)
+
+        // First Check - If we have Where
+        if (_where) {
+          // [Optional] Second Check - If the piece exists.
+          if (_who) {
+            clearInterval(_checkAndInyect)
+            return
+          }
+
+          _where.appendChild(_forgedHTML)
+          clearInterval(_checkAndInyect)
+        }
+      }, 50)
+    },
+
+    CookieTools: {
+
+      _createCookie: function (name, value, days) {
+        if (days) {
+          var date = new Date()
+          date.setTime(date.getTime() + 24 * days * 60 * 60 * 1000)
+          var expires = '; expires=' + date.toGMTString()
+        } else expires = ''
+        document.cookie = name + '=' + value + expires + '; path=/'
+      },
+
+      _readCookie: function (name) {
+        for (
+          var nameEQ = name + '=', ca = document.cookie.split(';'), i = 0;
+          i < ca.length;
+          i++
+        ) {
+          for (var c = ca[i]; ' ' == c.charAt(0);) c = c.substring(1, c.length)
+          if (0 == c.indexOf(nameEQ))
+            return c.substring(nameEQ.length, c.length)
+        }
+        return null
+      },
+
+      _deleteCookie: function (name) {
+        Policies.tools.CookieTools._createCookie(name, '', -1)
+      },
+
+    },
+
+  }, // Tools
+
+  init: () => {
+
+    if (_PolDEBUG) console.log('[Policies] - Script Loaded');
+
+    // Only execute this on the Account section.
+    if (_previousURL.indexOf('/account') === -1) {
+
+      //redirect to home when logout from myaccount
+      let actualUrl = window.location.href
+
+      if (actualUrl.includes("login?returnUrl=%2Faccount%23%2Fprofile")) {
+        console.log("executing redirect...")
+        window.location.href = "/"
+      }
+
+      if (_PolDEBUG) console.log('[Policies] - Not an Account Page View. Aborting...')
+      return;
+    };
+
+    if (_PolDEBUG) console.log('[Policies] - Initializing...')
+
+    // Start Observer
+    Policies.tools.URLObserver.observe(document, {
+      subtree: true,
+      childList: true,
+    })
+
+    // First Inyection Call:
+    Policies.onUrlChange()
+  },
+
+  onUrlChange: () => {
+    /*
+     * Handles the URL change, forwarding to the corresponding View Function
+     */
+    let _URL = window.location.href
+
+    // Profile
+    if (_URL.indexOf('#/profile') > -1 && _URL.indexOf('#/profile/edit') === -1) Policies.onProfile();
+
+    // Other Views here...
+  },
+  account: {
+    variables: {
+      userId: '',
+      email: '',
+      polPrivStatus: false,
+      term_cond:
+        `<div class="pb5 pr5-ns polPriv">
+          <article class="ba bw1 b--muted-4 br2 flex flex-column justify-between">
+            <main class="ph7 pv6">
+              <div style="margin: 0 0 15px;">Políticas de Privacidad</div>
+              <div class="vtex-account__password-box w-100">
+                <div class="flex items-center relative pointer">
+                  <div class="relative w1 h1 mr3">
+                    <input class="polPriv" id="polPriv" name="polPriv"
+                    type="checkbox" tabindex="0" value="">
+                  </div>
+                  <label class="c-on-base pointer" for="polPriv" >Acepto Políticas de Privacidad</label>
+                </div>
+                <div style="margin: 15px 0 0;">Conocé más en <a href="/politicas-privacidad/">Políticas de Privacidad</a><span>(*)</span></div>
+              </div>
+            </main>
+          </article>
+        </div>`,
+    },
+    getClientEmail: function () {
+      Policies.account.variables.email = $('.vtex-my-account-1-x-emailContainer > .vtex-my-account-1-x-dataEntryChildren').text();
+    },
+    addPolPriv: function () {
+      var checkForProfile = setInterval(function () {
+        Policies.account.getClientEmail()
+        console.log('[Profile] Start Checking...')
+        if (Policies.account.variables.email !== '') {
+          clearInterval(checkForProfile)
+          Policies.account.getPolPriv()
+        }
+        jQuery('body .polPriv #polPriv').on('click', function () {
+          $('.polPriv #polPriv').is(':checked')
+            ? Policies.account.setPolPriv(false)
+            : Policies.account.setPolPriv(true)
+        })
+      }, 50)
+    },
+    setPolPriv: function (status) {
+      if (Policies.account.variables.userId) {
+        let dataToSend = {
+          isPrivacyPoliciesOptIn: !Policies.account.variables.polPrivStatus,
+          email: Policies.account.variables.email,
+        }
+        jQuery.ajax({
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            Accept: 'application/json',
+            'REST-Range': 'resources=0-4999',
+          },
+          data: JSON.stringify(dataToSend),
+          type: 'PATCH',
+          url: `/api/dataentities/PP/documents/${Policies.account.variables.userId}`,
+          success: function (e) {
+            //console.log('patched')
+            Policies.account.variables.polPrivStatus =
+              !Policies.account.variables.polPrivStatus
+          },
+          error: function (t) {
+            console.log(t)
+          },
+        })
+      } else {
+        let dataToSend = {
+          isPrivacyPoliciesOptIn: true,
+          email: Policies.account.variables.email,
+        }
+
+        jQuery.ajax({
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            Accept: 'application/json',
+            'REST-Range': 'resources=0-4999',
+          },
+          data: JSON.stringify(dataToSend),
+          type: 'POST',
+          url: '/api/dataentities/PP/documents/',
+          success: function (e) {
+            //console.log('Created')
+            Policies.account.variables.userId = e.DocumentId
+            Policies.account.variables.polPrivStatus = true
+          },
+          error: function (t) {
+            console.log(t)
+          },
+        })
+      }
+    },
+
+    getPolPriv: function () {
+      jQuery.ajax({
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          Accept: 'application/json',
+          'REST-Range': 'resources=0-4999',
+        },
+        type: 'GET',
+        url:
+          '/api/dataentities/PP/search?_fields=email,id,isPrivacyPoliciesOptIn&_where=email=' +
+          Policies.account.variables.email,
+        success: function (e) {
+          if (e.length == 0) {
+            Policies.account.variables.polPrivStatus = false
+          } else {
+            Policies.account.variables['userId'] = e[0].id
+            Policies.account.variables['polPrivStatus'] =
+              e[0].isPrivacyPoliciesOptIn
+            e[0].isPrivacyPoliciesOptIn
+              ? $('.polPriv #polPriv').attr('checked', true)
+              : $('.polPriv #polPriv').attr('checked', false)
+          }
+        },
+        error: function (t) {
+          console.error(t)
+        },
+      })
+    },
+  },
+
+  onProfile: () => {
+
+
+
+    // Inyect on Newsletter Container
+    let _inyectPolicies = () => {
+      let what = Policies.account.variables.term_cond,
+        where = `.vtex-my-account-1-x-newsletterBoxContainer`,
+        who = `.testDiv`
+
+      Policies.tools.inyector(what, where, who)
+
+      setTimeout(Policies.account.addPolPriv, 200)
+    };
+    // -------------------------------- Inyect on Newsletter Container
+
+    (typeof jQuery === 'undefined') ?
+      Policies.tools.loadScript('https://code.jquery.com/jquery-3.6.0.min.js', _inyectPolicies) :
+      _inyectPolicies();
+
+  },
+
+}
+
+Policies.init();
